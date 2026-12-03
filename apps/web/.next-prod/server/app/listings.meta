@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/listings/layout,_N_T_/listings/page,_N_T_/listings"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/c1ea4d8231aba8ba46dd07fc06ff65dd4eb23e881fe90451edc520842bb8b3f1/$/listings",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/listings/page"
+    },
+    "isFallback": false
+  }
+}

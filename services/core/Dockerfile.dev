@@ -1,0 +1,6 @@
+FROM node:22-slim
+# corepack/pnpm đặt ở thư mục đọc được bởi mọi user để container chạy bằng UID của người dùng máy (không phải root).
+ENV COREPACK_HOME=/opt/corepack npm_config_store_dir=/pnpm-store HOME=/tmp
+RUN corepack enable && corepack prepare pnpm@9.15.4 --activate && chmod -R a+rX /opt/corepack \
+    && mkdir -p /pnpm-store && chmod 777 /pnpm-store
+WORKDIR /app

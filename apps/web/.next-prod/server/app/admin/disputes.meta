@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/disputes/layout,_N_T_/admin/disputes/page,_N_T_/admin/disputes"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/4e78a7b99c6cf127de7bd5bbcdd67a9c736128021afb35e693c118c3d698c31b/$/admin/disputes",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/disputes/page"
+    },
+    "isFallback": false
+  }
+}

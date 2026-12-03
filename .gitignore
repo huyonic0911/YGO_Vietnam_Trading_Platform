@@ -1,0 +1,8 @@
+coverage/
+dist/
+*.env
+infra/.env
+node_modules/
+.pnpm-store/
+__pycache__/
+.venv/

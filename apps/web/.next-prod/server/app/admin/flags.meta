@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/flags/layout,_N_T_/admin/flags/page,_N_T_/admin/flags"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d1865efbb7433e57a933e087317aab6b91b01d7de69d4308aa7a1a808624689f/$/admin/flags",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/flags/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,217 @@
+# Môi trường dev. Chỉ bind localhost.
+#   docker compose -f infra/docker-compose.dev.yml --env-file infra/.env up -d
+# Chạy lệnh Node trong container (không cần cài Node trên máy):
+#   docker compose -f infra/docker-compose.dev.yml --env-file infra/.env run --rm core pnpm install
+x-core-env: &core_env
+    DATABASE_URL: postgres://ygo:${YGO_PG_PASSWORD}@postgres:5432/ygo
+    REDIS_A_URL: redis://redis-a:6379
+    REDIS_B_URL: redis://redis-b:6379
+    NODE_ENV: development
+    S3_ENDPOINT: http://s3:9090
+    S3_PUBLIC_ENDPOINT: http://localhost:9100   # URL presign cho trình duyệt (host không phân giải được tên 's3')
+    S3_REGION: auto
+    S3_ACCESS_KEY_ID: dev
+    S3_SECRET_ACCESS_KEY: dev-secret
+    S3_BUCKET_QUARANTINE: ygo-quarantine
+    S3_BUCKET_PUBLIC: ygo-public
+    PUBLIC_MEDIA_BASE_URL: http://localhost:9100/ygo-public
+    PAYMENT_ENC_KEY: ${YGO_PAYMENT_ENC_KEY:-ZGV2LW9ubHktcGF5bWVudC1rZXktMzItYnl0ZXMhISE=}
+    TOTP_ENC_KEY: ${YGO_TOTP_ENC_KEY:-ZGV2LW9ubHktdG90cC1rZXktMzItYnl0ZXMhISEhISE=}
+    JWT_SECRET: ${YGO_JWT_SECRET:-dev-only-secret-change-me-min-32-characters}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ygo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ygo
+      POSTGRES_DB: ygo
+      POSTGRES_PASSWORD: ${YGO_PG_PASSWORD:?chạy lại bước tạo infra/.env}
+    ports:
+      - "127.0.0.1:${YGO_PG_PORT:-5442}:5432"
+    volumes:
+      - ygo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ygo -d ygo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Redis-A: trạng thái bền (auction, hàng đợi). AOF always, không evict.
+  redis-a:
+    image: redis:7-alpine
+    container_name: ygo_redis_a
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${YGO_REDIS_A_PORT:-6390}:6379"
+    volumes:
+      - ygo_redis_a:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Redis-B: cache/rate limit/presence. LRU, không cần bền.
+  redis-b:
+    image: redis:7-alpine
+    container_name: ygo_redis_b
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${YGO_REDIS_B_PORT:-6391}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Thay R2 khi dev (S3 API). Lưu ý: S3Mock KHÔNG kiểm tra chữ ký presign hay giới hạn kích thước, nên các kiểm tra đó
+  # phải được thực hiện lại ở server (worker HEAD/GET kiểm tra kích thước thật) và cần kiểm chứng lại trên R2 thật.
+  s3:
+    image: adobe/s3mock:latest
+    container_name: ygo_s3
+    restart: unless-stopped
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ygo-quarantine,ygo-public
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "false"
+    ports:
+      - "127.0.0.1:${YGO_S3_PORT:-9100}:9090"
+    volumes:
+      - ygo_s3:/data
+
+  # Container dev cho NestJS (mã mount từ máy, node_modules nằm trong volume).
+  core:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile.dev
+    container_name: ygo_core
+    working_dir: /app
+    user: "${YGO_UID:-1000}:${YGO_GID:-1000}"   # file tạo ra thuộc về người dùng máy, không phải root
+    environment: *core_env
+    volumes:
+      - ..:/app
+      - ygo_node_modules:/app/node_modules
+      - ygo_core_node_modules:/app/services/core/node_modules
+      - ygo_pnpm_store:/pnpm-store
+    ports:
+      - "127.0.0.1:${YGO_API_PORT:-3000}:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis-a: { condition: service_healthy }
+      redis-b: { condition: service_healthy }
+      s3: { condition: service_started }
+    profiles: ["tools"]
+    command: ["pnpm", "core", "start:api:dev"]
+
+  # worker: ghi bid vào PG, mở/chốt phiên đấu giá, xử lý ảnh (xem src/main.worker.ts).
+  worker:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile.dev
+    container_name: ygo_worker
+    working_dir: /app
+    user: "${YGO_UID:-1000}:${YGO_GID:-1000}"
+    environment: *core_env
+    volumes:
+      - ..:/app
+      - ygo_node_modules:/app/node_modules
+      - ygo_core_node_modules:/app/services/core/node_modules
+      - ygo_pnpm_store:/pnpm-store
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis-a: { condition: service_healthy }
+      redis-b: { condition: service_healthy }
+      s3: { condition: service_started }
+    profiles: ["tools"]
+    command: ["pnpm", "core", "start:worker:dev"]
+
+  # ws-gateway: tiến trình WebSocket tách riêng khỏi API (xem docs/architecture).
+  ws:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile.dev
+    container_name: ygo_ws
+    working_dir: /app
+    user: "${YGO_UID:-1000}:${YGO_GID:-1000}"
+    environment:
+      <<: *core_env
+      WS_ALLOW_NO_ORIGIN: "${WS_ALLOW_NO_ORIGIN:-false}"
+      WS_PORT: "3002"
+      # Chỉ đặt khi chạy test tải (mỗi kết nối giả lập có IP riêng qua CF-Connecting-IP):
+      TRUST_CF_HEADER: "${WS_TRUST_CF:-false}"
+      WS_MAX_SOCKETS_PER_IP: "${WS_MAX_SOCKETS_PER_IP:-50}"
+      WS_UPGRADES_PER_MIN_PER_IP: "${WS_UPGRADES_PER_MIN_PER_IP:-60}"
+      WS_MAX_SOCKETS_PER_USER: "${WS_MAX_SOCKETS_PER_USER:-5}"
+    volumes:
+      - ..:/app
+      - ygo_node_modules:/app/node_modules
+      - ygo_core_node_modules:/app/services/core/node_modules
+      - ygo_pnpm_store:/pnpm-store
+    ports:
+      - "127.0.0.1:${YGO_WS_PORT:-3002}:3002"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis-b: { condition: service_healthy }
+    profiles: ["tools"]
+    command: ["pnpm", "core", "start:ws:dev"]
+
+  # Next.js dev server (BFF cho đăng nhập). API_BASE_URL là địa chỉ nội bộ tới core.
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile.dev
+    container_name: ygo_web
+    working_dir: /app
+    user: "${YGO_UID:-1000}:${YGO_GID:-1000}"
+    environment:
+      API_BASE_URL: http://core:3000
+      NEXT_PUBLIC_UPLOAD_ORIGIN: http://localhost:9100
+      NEXT_PUBLIC_MEDIA_ORIGIN: http://localhost:9100
+      NODE_ENV: development
+    volumes:
+      - ..:/app
+      - ygo_node_modules:/app/node_modules
+      - ygo_web_node_modules:/app/apps/web/node_modules
+      - ygo_pnpm_store:/pnpm-store
+    ports:
+      - "127.0.0.1:${YGO_WEB_PORT:-3001}:3001"
+    profiles: ["tools"]
+    command: ["pnpm", "--filter", "@ygo/web", "dev"]
+
+  # Bản PRODUCTION của web để thử tốc độ thật (đã biên dịch sẵn nên chuyển trang gần như tức thì; bản dev biên dịch từng trang lần đầu nên chậm):
+  #   docker compose -f infra/docker-compose.dev.yml --env-file infra/.env --profile prod up -d web-prod   # -> http://localhost:3003
+  # Dùng thư mục build riêng (.next-prod) nên chạy song song với web dev được. Build lại mỗi lần khởi động (~20 giây).
+  web-prod:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile.dev
+    container_name: ygo_web_prod
+    working_dir: /app
+    user: "${YGO_UID:-1000}:${YGO_GID:-1000}"
+    environment:
+      API_BASE_URL: http://core:3000
+      NEXT_PUBLIC_UPLOAD_ORIGIN: http://localhost:9100
+      NEXT_PUBLIC_MEDIA_ORIGIN: http://localhost:9100
+      NODE_ENV: production
+      NEXT_DIST_DIR: .next-prod
+    volumes:
+      - ..:/app
+      - ygo_node_modules:/app/node_modules
+      - ygo_web_node_modules:/app/apps/web/node_modules
+      - ygo_pnpm_store:/pnpm-store
+    ports:
+      - "127.0.0.1:${YGO_WEB_PROD_PORT:-3003}:3003"
+    profiles: ["prod"]
+    command: ["sh", "-c", "pnpm --filter @ygo/web build && pnpm --filter @ygo/web exec next start -H 0.0.0.0 -p 3003"]
+
+volumes:
+  ygo_pgdata:
+  ygo_redis_a:
+  ygo_s3:
+  ygo_node_modules:
+  ygo_core_node_modules:
+  ygo_web_node_modules:
+  ygo_pnpm_store:

@@ -1,0 +1,1 @@
+self.__REACT_LOADABLE_MANIFEST='{"components/PriceChart.tsx -> lightweight-charts":{"id":7136,"files":["static/chunks/7136.da69c771c0a898ca.js"]}}';

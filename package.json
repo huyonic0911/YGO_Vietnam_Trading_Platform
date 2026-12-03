@@ -1,0 +1,8 @@
+{
+  "name": "ygo-platform",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "core": "pnpm --filter @ygo/core"
+  }
+}

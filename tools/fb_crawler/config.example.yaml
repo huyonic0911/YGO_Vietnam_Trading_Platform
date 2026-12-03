@@ -1,0 +1,35 @@
+# Sao chép thành config.yaml rồi sửa. Chỉ thêm group mà tài khoản của bạn ĐÃ là thành viên
+# và bạn đã được admin group đồng ý (xem README.md).
+groups:
+  - name: ygo-vn-trade-1            # tên thư mục output
+    url: https://www.facebook.com/groups/REPLACE_WITH_GROUP_ID_OR_SLUG
+  # - name: ygo-vn-trade-2
+  #   url: https://www.facebook.com/groups/...
+
+# Các giá trị dưới đây là mặc định thận trọng. Tăng tốc đồng nghĩa tăng nguy cơ bị giới hạn tài khoản.
+limits:
+  max_posts_per_group: 200
+  max_images_per_group: 500
+  max_scrolls_per_group: 150
+  stop_after_idle_scrolls: 6
+  max_minutes_per_run: 30
+
+delay:
+  scroll_min_s: 2.5
+  scroll_max_s: 6.0
+  between_groups_min_s: 60
+  between_groups_max_s: 180
+  download_min_s: 0.4
+  download_max_s: 1.2
+
+filters:
+  min_side_px: 300        # bỏ avatar/icon/ảnh nhỏ
+  min_bytes: 15000
+
+browser:
+  profile_dir: .profile   # chứa phiên đăng nhập, KHÔNG commit, KHÔNG chia sẻ
+  headless: false         # nên để false để bạn theo dõi trực tiếp
+  # channel: chrome       # bỏ comment để dùng Google Chrome đã cài sẵn (không cần `playwright install chromium`)
+
+output_dir: output
+state_db: state.db

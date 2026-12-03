@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/user-reports/layout,_N_T_/admin/user-reports/page,_N_T_/admin/user-reports"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/2d846ab5f3cd3e3943817a734976687643e316196e2cc7eaae5f373ae8696b2e/$/admin/user-reports",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/user-reports/page"
+    },
+    "isFallback": false
+  }
+}

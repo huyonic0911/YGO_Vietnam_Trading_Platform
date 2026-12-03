@@ -1,0 +1,6 @@
+.venv/
+.profile/
+output/
+state.db
+config.yaml
+__pycache__/

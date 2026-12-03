@@ -1,0 +1,12 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /me
+Disallow: /settings
+Disallow: /chat
+Disallow: /holdings
+Disallow: /deals
+Disallow: /notifications
+Disallow: /sell
+

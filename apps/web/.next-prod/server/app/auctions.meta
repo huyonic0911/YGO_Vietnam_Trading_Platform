@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/auctions/layout,_N_T_/auctions/page,_N_T_/auctions"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/2df3ed34735401729d84d3dd660c5a29bb6dc2f558536022de1b427bb9c0fd3b/$/auctions",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/auctions/page"
+    },
+    "isFallback": false
+  }
+}
